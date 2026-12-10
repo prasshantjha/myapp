@@ -1,0 +1,26 @@
+name: CD
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+
+jobs:
+  deploy:
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    runs-on: self-hosted
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Deploy with Helm
+        run: |
+          helm upgrade --install myapp ./helm/myapp \
+            --namespace demo --create-namespace \
+            --set image.repository=ghcr.io/prasshantjha/myapp \
+            --set image.tag=${{ github.event.workflow_run.head_sha }} \
+            --set resources.requests.memory=256Mi \
+            --set resources.limits.memory=512Mi \
+            --wait --timeout 10m
